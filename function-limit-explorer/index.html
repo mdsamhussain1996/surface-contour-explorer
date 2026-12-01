@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Function &amp; Limit Explorer</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- KaTeX & Plotly from CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js" crossorigin="anonymous"></script>
+  <script defer src="app.js"></script>
+</head>
+
+<body>
+  <div class="container">
+    <!-- CDN Fallback Warning -->
+    <div id="cdn-warning" class="cdn-warning" role="alert">
+      ⚠️ Some external libraries failed to load from the CDN (<span id="cdn-missing"></span>).
+      Please check your internet connection and reload the page. Graphs require Plotly.js and formulas use KaTeX.
+    </div>
+
+    <!-- Header -->
+    <header>
+      <div class="title-group">
+        <h1>📈 Function &amp; Limit Explorer</h1>
+        <p>Type any f(x) and watch domain, limits, continuity and derivatives come alive</p>
+      </div>
+      <div class="header-actions">
+        <button id="btn-theme" class="btn btn-secondary" title="Toggle Light / Dark theme">
+          🌙 Dark
+        </button>
+        <button id="btn-share" class="btn btn-secondary" title="Copy shareable link with current function and settings">
+          🔗 Share
+        </button>
+        <button id="btn-presentation" class="btn btn-secondary" title="Large classroom projection view (arrow keys step content)">
+          🖥️ Presentation Mode
+        </button>
+      </div>
+    </header>
+
+    <!-- Mode Navigation Tabs -->
+    <nav class="mode-tabs-bar" role="tablist" aria-label="Explorer Modes">
+      <button class="tab-btn active" data-tab="domain" role="tab" aria-selected="true">🗺️ Domain</button>
+      <button class="tab-btn" data-tab="limit" role="tab" aria-selected="false">🎯 Limit</button>
+      <button class="tab-btn" data-tab="continuity" role="tab" aria-selected="false">🔗 Continuity</button>
+      <button class="tab-btn" data-tab="diff" role="tab" aria-selected="false">📐 Differentiability</button>
+      <button class="tab-btn" data-tab="build" role="tab" aria-selected="false">🧱 Build step by step</button>
+      <button class="tab-btn" data-tab="challenge" role="tab" aria-selected="false">🏆 Challenge</button>
+    </nav>
+
+    <!-- Shared Input & Point-a Control Panel (shown on Explorer tabs 1-4) -->
+    <section id="shared-control-panel" class="card control-panel">
+      <div class="primary-input-row">
+        <span class="math-prefix">y = f(x) =</span>
+        <div class="input-func-wrap">
+          <input id="func-input" class="input-func" type="text" value="(x^2 - 1)/(x - 1)"
+            placeholder="e.g. (x^2-1)/(x-1), sin(x)/x, x<1 ? x^2 : 3-x" autocomplete="off" spellcheck="false" />
+        </div>
+        <button id="btn-plot" class="btn btn-primary">Plot</button>
+        <button id="btn-toggle-piecewise" class="btn btn-secondary" title="Build a piecewise function with up to 3 intervals">
+          🧩 Piecewise builder
+        </button>
+      </div>
+
+      <div id="parse-error" class="error-msg"></div>
+
+      <!-- Piecewise Builder Drawer -->
+      <div id="piecewise-builder" class="piecewise-builder">
+        <div class="plot-card-header" style="margin-bottom: 0;">
+          <strong>Piecewise Builder (up to 3 pieces)</strong>
+          <span class="muted">Specify expression, interval, and open/closed endpoints</span>
+        </div>
+        <div class="piece-row" data-piece="0">
+          <label>Piece 1:</label>
+          <input class="piece-expr" type="text" value="x^2" placeholder="expr e.g. x^2" />
+          <label>for</label>
+          <input class="piece-min num-input-sm" type="text" value="-inf" title="Lower bound or -inf" />
+          <select class="piece-min-op">
+            <option value="<" selected>&lt;</option>
+            <option value="<=">&le;</option>
+          </select>
+          <span>x</span>
+          <select class="piece-max-op">
+            <option value="<" selected>&lt;</option>
+            <option value="<=">&le;</option>
+          </select>
+          <input class="piece-max num-input-sm" type="text" value="1" title="Upper bound or inf" />
+        </div>
+        <div class="piece-row" data-piece="1">
+          <label>Piece 2:</label>
+          <input class="piece-expr" type="text" value="3 - x" placeholder="expr e.g. 3-x" />
+          <label>for</label>
+          <input class="piece-min num-input-sm" type="text" value="1" />
+          <select class="piece-min-op">
+            <option value="<">&lt;</option>
+            <option value="<=" selected>&le;</option>
+          </select>
+          <span>x</span>
+          <select class="piece-max-op">
+            <option value="<" selected>&lt;</option>
+            <option value="<=">&le;</option>
+          </select>
+          <input class="piece-max num-input-sm" type="text" value="inf" />
+        </div>
+        <div class="piece-row" data-piece="2">
+          <label>Piece 3 (optional):</label>
+          <input class="piece-expr" type="text" value="" placeholder="leave blank if unused" />
+          <label>for</label>
+          <input class="piece-min num-input-sm" type="text" value="3" />
+          <select class="piece-min-op">
+            <option value="<">&lt;</option>
+            <option value="<=" selected>&le;</option>
+          </select>
+          <span>x</span>
+          <select class="piece-max-op">
+            <option value="<" selected>&lt;</option>
+            <option value="<=">&le;</option>
+          </select>
+          <input class="piece-max num-input-sm" type="text" value="inf" />
+        </div>
+        <div class="btn-row">
+          <button id="btn-apply-piecewise" class="btn btn-primary btn-sm">Apply Piecewise to f(x)</button>
+          <button id="btn-close-piecewise" class="btn btn-secondary btn-sm">Close</button>
+        </div>
+      </div>
+
+      <!-- Examples & Range -->
+      <div class="secondary-controls-row">
+        <div class="control-group">
+          <label for="preset-select">Examples:</label>
+          <select id="preset-select"></select>
+        </div>
+        <div class="control-group">
+          <label for="xmin-input">x-range:</label>
+          <input id="xmin-input" class="num-input-sm" type="number" step="0.5" value="-5" />
+          <span>to</span>
+          <input id="xmax-input" class="num-input-sm" type="number" step="0.5" value="5" />
+        </div>
+        <div class="color-legend" style="margin-left: auto;">
+          <span class="legend-item"><span class="dot dot-blue"></span> Left (a⁻)</span>
+          <span class="legend-item"><span class="dot dot-red"></span> Right (a⁺) / Excluded</span>
+          <span class="legend-item"><span class="dot dot-green"></span> Defined / Works</span>
+          <span class="legend-item"><span class="dot dot-amber"></span> Point a</span>
+          <span class="legend-item"><span class="dot dot-open"></span> Hole</span>
+        </div>
+      </div>
+
+      <!-- Point a Selector -->
+      <div class="point-a-bar">
+        <span class="point-a-label">📍 Point a =</span>
+        <button id="btn-a-minus" class="btn btn-amber btn-sm" title="Nudge a left">−</button>
+        <input id="point-a-num" class="num-input-sm" type="number" step="0.1" value="1" />
+        <button id="btn-a-plus" class="btn btn-amber btn-sm" title="Nudge a right">+</button>
+        <input id="point-a-slider" class="point-a-slider" type="range" min="-5" max="5" step="0.05" value="1" />
+        <span class="point-a-hint">Tip: drag the amber line on the graph or use the slider</span>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 1 — DOMAIN
+         =================================================================== -->
+    <section id="tab-domain" class="tab-panel active">
+      <div class="idea-banner">
+        <span>💡 <strong>Idea in one line:</strong> The domain is the set of all x-values where f(x) produces a real, finite output.</span>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="card">
+          <div class="plot-card-header">
+            <div class="plot-card-title">
+              <span>Graph &amp; Domain Strip</span>
+              <span id="domain-clip-note" class="clip-note">⚠️ Extreme values clipped for display</span>
+            </div>
+            <button class="btn-icon" data-export="plot-domain">📷 Export PNG</button>
+          </div>
+          <div id="plot-domain" class="plot-container"></div>
+
+          <!-- Domain Strip under x-axis -->
+          <div class="domain-strip-wrap">
+            <div class="domain-strip-header">
+              <span>Domain strip (green = defined, red = excluded, ○ = excluded point)</span>
+              <span id="domain-hover-x">Hover over strip to inspect x</span>
+            </div>
+            <canvas id="domain-strip-canvas" class="domain-canvas" height="36"></canvas>
+            <div id="why-excluded-box" class="why-excluded-box">
+              Hover over a red region or open circle on the domain strip to see <strong>why</strong> it is excluded.
+            </div>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="card">
+            <div class="info-box">
+              <h3>
+                <span>Domain of f(x)</span>
+                <span id="domain-badge" class="badge badge-exact">Exact</span>
+              </h3>
+              <div id="domain-interval-tex" style="font-size: 1.15rem; margin: 6px 0;"></div>
+              <div id="domain-words" class="muted"></div>
+            </div>
+
+            <div class="info-box mt-12">
+              <h3>Shrink the Domain [p, q]</h3>
+              <p class="muted" style="margin-bottom: 8px;">
+                Restrict the domain to watch the graph clip — e.g., restrict x² to [0, 5] to make it one-to-one.
+              </p>
+              <label style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:0.9rem; margin-bottom:10px;">
+                <input id="shrink-enable" type="checkbox" /> Enable restricted domain [p, q]
+              </label>
+              <div class="slider-row">
+                <div class="slider-row-top">
+                  <span>Left bound p</span>
+                  <span id="shrink-p-val">-5.0</span>
+                </div>
+                <input id="shrink-p" type="range" min="-5" max="5" step="0.1" value="-5" disabled />
+              </div>
+              <div class="slider-row">
+                <div class="slider-row-top">
+                  <span>Right bound q</span>
+                  <span id="shrink-q-val">5.0</span>
+                </div>
+                <input id="shrink-q" type="range" min="-5" max="5" step="0.1" value="5" disabled />
+              </div>
+              <div id="shrink-status" class="muted"></div>
+            </div>
+
+            <div class="info-box mt-12 pres-hide">
+              <h3>Domain Presets</h3>
+              <div id="domain-preset-chips" class="btn-row"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 2 — LIMIT
+         =================================================================== -->
+    <section id="tab-limit" class="tab-panel">
+      <div class="idea-banner">
+        <span>💡 <strong>Idea in one line:</strong> A limit is about where f(x) is heading as x approaches a — never about what happens at x = a itself.</span>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="card">
+          <div class="plot-card-header">
+            <div class="plot-card-title">
+              <span>Approach Walkers &amp; ε–δ Window</span>
+              <span id="limit-clip-note" class="clip-note">⚠️ Extreme values clipped for display</span>
+            </div>
+            <div class="btn-row">
+              <button id="btn-limit-animate" class="btn btn-primary btn-sm">▶ Animate Walkers</button>
+              <button id="btn-limit-zoom" class="btn btn-amber btn-sm">🔍 Zoom toward a</button>
+              <button id="btn-limit-reset-zoom" class="btn btn-secondary btn-sm">↺ Reset View</button>
+              <button class="btn-icon" data-export="plot-limit">📷 Export PNG</button>
+            </div>
+          </div>
+
+          <div id="plot-limit" class="plot-container plot-container-tall"></div>
+
+          <div class="secondary-controls-row mt-8">
+            <div class="control-group" style="flex:1; min-width: 180px;">
+              <label for="limit-speed">Animation speed:</label>
+              <input id="limit-speed" type="range" min="0.4" max="2.5" step="0.1" value="1" style="flex:1;" />
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:0.88rem;">
+              <input id="limit-misplaced-toggle" type="checkbox" /> Show misplaced dot at x = a (proves f(a) doesn't matter)
+            </label>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="card">
+            <!-- Limit Readouts -->
+            <div class="info-box">
+              <h3>
+                <span>Limit at x = a</span>
+                <span id="limit-badge" class="badge badge-exact">Exact</span>
+              </h3>
+              <div class="readout-grid">
+                <div class="readout-tile left-tile">
+                  <div class="readout-label">Left limit (x → a⁻)</div>
+                  <div id="limit-left-val" class="readout-value">—</div>
+                </div>
+                <div class="readout-tile right-tile">
+                  <div class="readout-label">Right limit (x → a⁺)</div>
+                  <div id="limit-right-val" class="readout-value">—</div>
+                </div>
+                <div class="readout-tile full-tile">
+                  <div class="readout-label">Two-sided limit lim f(x)</div>
+                  <div id="limit-both-val" class="readout-value">—</div>
+                  <div id="limit-reason" class="readout-reason"></div>
+                </div>
+              </div>
+              <div id="limit-squeeze-note" class="muted" style="display:none; margin-top:4px;"></div>
+            </div>
+
+            <!-- Live Approach Table -->
+            <div class="info-box mt-12">
+              <h3>Live Approach Table</h3>
+              <table class="approach-table">
+                <thead>
+                  <tr>
+                    <th class="col-left">x (from left)</th>
+                    <th class="col-left">f(x)</th>
+                    <th class="col-right">x (from right)</th>
+                    <th class="col-right">f(x)</th>
+                  </tr>
+                </thead>
+                <tbody id="limit-table-body"></tbody>
+              </table>
+            </div>
+
+            <!-- Epsilon-Delta Game -->
+            <div class="info-box mt-12">
+              <h3>
+                <span>The ε–δ Game</span>
+                <label style="font-weight:600; text-transform:none; font-size:0.82rem; display:flex; align-items:center; gap:5px;">
+                  <input id="ed-enable" type="checkbox" checked /> Show bands
+                </label>
+              </h3>
+              <div class="slider-row">
+                <div class="slider-row-top">
+                  <span>Target tolerance ε (horizontal band L ± ε)</span>
+                  <span id="ed-eps-val">0.50</span>
+                </div>
+                <input id="ed-eps" type="range" min="0.05" max="2.0" step="0.05" value="0.5" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-row-top">
+                  <span>Your choice δ (vertical band a ± δ)</span>
+                  <span id="ed-delta-val">0.40</span>
+                </div>
+                <input id="ed-delta" type="range" min="0.01" max="2.0" step="0.01" value="0.4" />
+              </div>
+              <div class="btn-row">
+                <button id="btn-autofind-delta" class="btn btn-green btn-sm">✨ Auto-find δ</button>
+              </div>
+              <div id="ed-status" class="status-pill status-ok">✓ This δ works!</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 3 — CONTINUITY
+         =================================================================== -->
+    <section id="tab-continuity" class="tab-panel">
+      <div class="idea-banner">
+        <span>💡 <strong>Idea in one line:</strong> Continuous at a means you can draw through x = a without lifting your pencil: f(a) exists, the limit exists, and they agree.</span>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="card" style="position:relative;">
+          <div id="pencil-popup" class="pencil-popup">✏️ lifted!</div>
+          <div class="plot-card-header">
+            <div class="plot-card-title">
+              <span>Continuity Inspector</span>
+              <span id="cont-clip-note" class="clip-note">⚠️ Extreme values clipped for display</span>
+            </div>
+            <div class="btn-row">
+              <button id="btn-pencil-test" class="btn btn-primary btn-sm">✏️ Pencil Test</button>
+              <button class="btn-icon" data-export="plot-continuity">📷 Export PNG</button>
+            </div>
+          </div>
+          <div id="plot-continuity" class="plot-container plot-container-tall"></div>
+
+          <!-- Repair removable discontinuity slider -->
+          <div id="repair-panel" class="info-box mt-12" style="display:none;">
+            <h3>🔧 Repair Removable Discontinuity</h3>
+            <p class="muted" style="margin-bottom:8px;">
+              Move the dot at x = a vertically until it snaps into the hole to repair f(x)!
+            </p>
+            <div class="slider-row">
+              <div class="slider-row-top">
+                <span>Redefine f(a) =</span>
+                <span id="repair-y-val">0.00</span>
+              </div>
+              <input id="repair-y-slider" type="range" min="-5" max="5" step="0.05" value="0" />
+            </div>
+            <div id="repair-status" class="status-pill status-warn">Move the dot to close the hole</div>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="card">
+            <!-- 3-Light Checklist -->
+            <div class="info-box">
+              <h3>
+                <span>Three-Light Continuity Test at a</span>
+                <span id="cont-badge" class="badge badge-exact">Exact</span>
+              </h3>
+              <div class="checklist-lights">
+                <div class="light-item">
+                  <span id="light-1" class="light-bulb red"></span>
+                  <div>
+                    <div class="light-title">① f(a) is defined</div>
+                    <div id="light-1-desc" class="light-desc">—</div>
+                  </div>
+                </div>
+                <div class="light-item">
+                  <span id="light-2" class="light-bulb green"></span>
+                  <div>
+                    <div class="light-title">② lim<sub>x→a</sub> f(x) exists</div>
+                    <div id="light-2-desc" class="light-desc">—</div>
+                  </div>
+                </div>
+                <div class="light-item">
+                  <span id="light-3" class="light-bulb red"></span>
+                  <div>
+                    <div class="light-title">③ lim<sub>x→a</sub> f(x) = f(a)</div>
+                    <div id="light-3-desc" class="light-desc">—</div>
+                  </div>
+                </div>
+              </div>
+              <div id="cont-verdict" class="status-pill status-warn mt-8">—</div>
+            </div>
+
+            <!-- Parameter Matching Mini-Tool -->
+            <div class="info-box mt-12">
+              <h3>
+                <span>🎛️ Parameter Matching (find k)</span>
+                <label style="font-weight:600; text-transform:none; font-size:0.82rem; display:flex; align-items:center; gap:5px;">
+                  <input id="param-k-enable" type="checkbox" /> Active
+                </label>
+              </h3>
+              <div id="param-k-formula" class="muted" style="margin-bottom:8px;">
+                f(x) = kx + 1 (x &lt; 2), x² (x ≥ 2)
+              </div>
+              <div class="slider-row">
+                <div class="slider-row-top">
+                  <span>Parameter k =</span>
+                  <span id="param-k-val">1.00</span>
+                </div>
+                <input id="param-k-slider" type="range" min="-3" max="5" step="0.05" value="1" disabled />
+              </div>
+              <div id="param-k-status" class="muted">Enable to slide k and join the two pieces smoothly.</div>
+            </div>
+
+            <!-- IVT Demo -->
+            <div class="info-box mt-12 pres-hide">
+              <h3>
+                <span>📏 Intermediate Value Theorem (IVT)</span>
+                <label style="font-weight:600; text-transform:none; font-size:0.82rem; display:flex; align-items:center; gap:5px;">
+                  <input id="ivt-enable" type="checkbox" /> Show IVT
+                </label>
+              </h3>
+              <div class="slider-row">
+                <div class="slider-row-top">
+                  <span>Target height y = N</span>
+                  <span id="ivt-n-val">0.00</span>
+                </div>
+                <input id="ivt-n-slider" type="range" min="-5" max="5" step="0.05" value="0" disabled />
+              </div>
+              <div id="ivt-status" class="muted">Enable to drag y = N between f(p) and f(q) and locate c with f(c) = N.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 4 — DIFFERENTIABILITY
+         =================================================================== -->
+    <section id="tab-diff" class="tab-panel">
+      <div class="idea-banner">
+        <span>💡 <strong>Idea in one line:</strong> Differentiable at a means the graph looks like a single non-vertical straight line when you zoom in forever.</span>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="card">
+          <div class="plot-card-header">
+            <div class="plot-card-title">
+              <span>Secant → Tangent &amp; Local Linearity</span>
+              <span id="diff-zoom-badge" class="badge badge-blue">Zoom ×1</span>
+              <span id="diff-clip-note" class="clip-note">⚠️ Extreme values clipped for display</span>
+            </div>
+            <div class="btn-row">
+              <button id="btn-diff-zoom-in" class="btn btn-amber btn-sm">🔬 Zoom in at a (×10)</button>
+              <button id="btn-diff-zoom-reset" class="btn btn-secondary btn-sm">↺ Reset Zoom</button>
+              <button class="btn-icon" data-export="plot-diff">📷 Export PNG</button>
+            </div>
+          </div>
+
+          <div id="plot-diff" class="plot-container"></div>
+
+          <!-- Optional f'(x) graph -->
+          <div class="secondary-controls-row mt-8">
+            <label style="display:flex; align-items:center; gap:6px; font-weight:700; font-size:0.9rem;">
+              <input id="diff-show-deriv-graph" type="checkbox" checked /> Show derivative graph y = f'(x) below (linked hover)
+            </label>
+          </div>
+          <div id="deriv-graph-wrap" class="mt-8">
+            <div class="plot-card-header" style="margin-bottom:4px;">
+              <span class="muted"><strong>y = f'(x)</strong> (numerical central differences; open circles where f' DNE)</span>
+              <button class="btn-icon" data-export="plot-deriv">📷 Export PNG</button>
+            </div>
+            <div id="plot-deriv" class="plot-container-sm"></div>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="card">
+            <!-- Verdict -->
+            <div class="info-box">
+              <h3>
+                <span>Differentiability at x = a</span>
+                <span id="diff-badge" class="badge badge-exact">Exact</span>
+              </h3>
+              <div class="readout-grid">
+                <div class="readout-tile left-tile">
+                  <div class="readout-label">Left derivative f'₋(a)</div>
+                  <div id="diff-left-val" class="readout-value">—</div>
+                </div>
+                <div class="readout-tile right-tile">
+                  <div class="readout-label">Right derivative f'₊(a)</div>
+                  <div id="diff-right-val" class="readout-value">—</div>
+                </div>
+                <div class="readout-tile full-tile">
+                  <div class="readout-label">Verdict</div>
+                  <div id="diff-verdict" class="readout-value">—</div>
+                  <div id="diff-verdict-detail" class="readout-reason"></div>
+                </div>
+              </div>
+              <div class="muted" style="font-weight:600; margin-top:4px;">
+                📌 Remember: <strong>Differentiable ⇒ Continuous</strong>, but continuous does <em>not</em> imply differentiable (e.g. |x| at 0).
+              </div>
+            </div>
+
+            <!-- Secant controls -->
+            <div class="info-box mt-12">
+              <h3>Secant Line P(a, f(a)) → Q(a+h, f(a+h))</h3>
+              <div class="slider-row">
+                <div class="slider-row-top">
+                  <span>Step h =</span>
+                  <span id="diff-h-val">+1.000</span>
+                </div>
+                <input id="diff-h-slider" type="range" min="-2" max="2" step="0.02" value="1" />
+              </div>
+              <div class="btn-row">
+                <button id="btn-h-right" class="btn btn-red btn-sm">▶ Let h → 0⁺</button>
+                <button id="btn-h-left" class="btn btn-blue btn-sm">◀ Let h → 0⁻</button>
+              </div>
+              <div id="diff-slope-readout" class="mt-8" style="font-size:0.95rem;"></div>
+              <div id="plot-diff-quotient" class="plot-container-sm mt-8" style="height:175px;"></div>
+            </div>
+
+            <!-- 2-Parameter Smooth Joint Matching -->
+            <div class="info-box mt-12 pres-hide">
+              <h3>
+                <span>🎛️ Smooth Joint (find p, q)</span>
+                <label style="font-weight:600; text-transform:none; font-size:0.82rem; display:flex; align-items:center; gap:5px;">
+                  <input id="diff-param-enable" type="checkbox" /> Active
+                </label>
+              </h3>
+              <div class="muted" style="margin-bottom:6px;">
+                f(x) = x² (x &lt; 1), p·x + q (x ≥ 1). Make it both continuous &amp; differentiable at x = 1!
+              </div>
+              <div class="slider-row">
+                <div class="slider-row-top"><span>Slope p</span><span id="diff-p-val">1.0</span></div>
+                <input id="diff-p-slider" type="range" min="-2" max="5" step="0.1" value="1" disabled />
+              </div>
+              <div class="slider-row">
+                <div class="slider-row-top"><span>Intercept q</span><span id="diff-q-val">0.0</span></div>
+                <input id="diff-q-slider" type="range" min="-4" max="4" step="0.1" value="0" disabled />
+              </div>
+              <div id="diff-param-status" class="muted">Enable to match both height and slope at x = 1.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 5 — BUILD STEP BY STEP
+         =================================================================== -->
+    <section id="tab-build" class="tab-panel">
+      <div class="idea-banner">
+        <span>💡 <strong>Idea in one line:</strong> Watch all four calculus ideas — domain, limit, continuity, and differentiability — unfold in sequence on one function.</span>
+      </div>
+
+      <div class="card">
+        <div class="build-story-switcher">
+          <button class="btn btn-primary" data-story="0">Story 1: f(x) = (x² − 1)/(x − 1) — Hole, Repair &amp; Tangent</button>
+          <button class="btn btn-secondary" data-story="1">Story 2: f(x) = |x| — Continuous, But a Sharp Corner</button>
+        </div>
+
+        <div class="build-nav-bar">
+          <button id="btn-build-prev" class="btn btn-secondary">◀ Previous</button>
+          <div id="build-step-pills" class="step-pills"></div>
+          <button id="btn-build-next" class="btn btn-primary">Next ▶</button>
+        </div>
+
+        <div class="workspace-grid">
+          <div>
+            <div class="plot-card-header">
+              <div id="build-plot-title" class="plot-card-title">Step 1</div>
+              <button class="btn-icon" data-export="plot-build">📷 Export PNG</button>
+            </div>
+            <div id="plot-build" class="plot-container plot-container-tall"></div>
+          </div>
+          <div class="side-panel">
+            <div id="build-narration" class="build-narration"></div>
+            <div id="build-extra-visual" class="info-box"></div>
+            <p class="muted">⌨️ Tip: Use <strong>Left / Right arrow keys</strong> to step through in class.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 6 — CHALLENGE
+         =================================================================== -->
+    <section id="tab-challenge" class="tab-panel">
+      <div class="idea-banner">
+        <span>💡 <strong>Idea in one line:</strong> Test your intuition across 10 randomized visual calculus challenges — build your streak!</span>
+      </div>
+
+      <div class="card">
+        <div class="challenge-hud">
+          <div class="hud-stats">
+            <span>Question: <strong id="ch-qnum">1 / 10</strong></span>
+            <span>Score: <strong id="ch-score">0</strong></span>
+            <span>🔥 Streak: <strong id="ch-streak">0</strong></span>
+            <span>🏅 Best: <strong id="ch-best">0</strong></span>
+            <span id="ch-timer-wrap" style="display:none;">⏱️ <strong id="ch-timer">60s</strong></span>
+          </div>
+          <div class="btn-row">
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.88rem; font-weight:600;">
+              <input id="ch-timer-toggle" type="checkbox" /> 60s Timer
+            </label>
+            <button id="btn-ch-new" class="btn btn-primary btn-sm">🔄 New Round (10 Qs)</button>
+          </div>
+        </div>
+
+        <div id="ch-active-area" class="workspace-grid">
+          <div>
+            <div class="plot-card-header">
+              <div id="ch-type-badge" class="badge badge-blue">Challenge</div>
+              <button class="btn-icon" data-export="plot-challenge">📷 Export PNG</button>
+            </div>
+            <div id="plot-challenge" class="plot-container"></div>
+          </div>
+
+          <div class="side-panel">
+            <div class="info-box">
+              <h3 id="ch-prompt-title">Question</h3>
+              <div id="ch-prompt-text" style="font-size:1.05rem; font-weight:600; margin-bottom:10px;"></div>
+              <div id="ch-interaction-area"></div>
+              <div id="ch-feedback" style="margin-top:12px;"></div>
+              <div class="btn-row mt-12">
+                <button id="btn-ch-submit" class="btn btn-primary" style="display:none;">Submit Answer</button>
+                <button id="btn-ch-next" class="btn btn-green" style="display:none;">Next Question ▶</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Final Score Card -->
+        <div id="ch-scorecard" class="scorecard-box" style="display:none;">
+          <h2>🏆 Round Complete!</h2>
+          <div id="ch-final-score" class="scorecard-big">0 / 100</div>
+          <p id="ch-final-summary" style="font-size:1.05rem; margin-bottom:16px;"></p>
+          <canvas id="scorecard-canvas" width="640" height="320" style="max-width:100%; border-radius:12px; border:1px solid var(--border-color); margin-bottom:14px;"></canvas>
+          <div class="btn-row" style="justify-content:center;">
+            <button id="btn-ch-export-card" class="btn btn-amber">📷 Export Score Card PNG</button>
+            <button id="btn-ch-play-again" class="btn btn-primary">🔄 Play Again</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+      <div>
+        <strong>Dr. Md Samshad Hussain Ansari</strong> · Newton School of Technology, ADYPU
+      </div>
+      <div class="footer-links">
+        <a href="https://mdsamhussain1996.github.io/surface-contour-explorer/" target="_blank" rel="noopener">
+          🏔️ Surface &amp; Contour Explorer (2D/3D)
+        </a>
+        <a href="https://github.com/mdsamhussain1996" target="_blank" rel="noopener">
+          GitHub Portfolio
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite">Link copied!</div>
+</body>
+
+</html>
